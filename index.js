@@ -6,8 +6,10 @@ import { GoogleGenAI } from "@google/genai";
 // Load .env variables
 dotenv.config();
 
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
 const app = express();
-const ai = new GoogleGenAI({});
+const ai = new GoogleGenAI({apiKey: GEMINI_API_KEY});
 
 const PORT = process.env.PORT || 5000;
 const FrontendUrl = process.env.FRONTEND_URL;
@@ -53,17 +55,26 @@ app.post("/edit-image", async (req, res) => {
     });
 
     const candidate = response.candidates?.[0];
-    const part = candidate?.content?.parts?.find(p => p.inlineData);
+    const parts = candidate?.content.parts;
 
-    if (!part) {
+    if (!parts || !Array.isArray(parts)) {
+      return res.status(500).json({ error: "Invalid llm response" });
+    }
+
+    const imagePart = parts?.find(p => p.inlineData);
+
+    if (!imagePart) {
       return res.status(500).json({ error: "No image generated" });
     }
 
-    const resultBase64 = part.inlineData.data;
-    res.json({ image: `data:image/png;base64,${resultBase64}` });
+    const resultBase64 = imagePart.inlineData.data;
+
+    return res.json({
+      image: `data:image/png;base64,${resultBase64}`
+    });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Something went wrong" });
+    res.status(400).json({ error: `Something went wrong ${JSON.stringify(err)}` });
   }
 });
 
